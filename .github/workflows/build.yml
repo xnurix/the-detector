@@ -1,0 +1,35 @@
+name: Build The Detector
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source
+        run: unzip -o TheDetector-src.zip
+
+      - name: Configure (universal Intel + Apple Silicon, macOS 10.13+)
+        run: cmake -S TheDetector -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3 + AU
+        run: cmake --build build --config Release -j 4
+
+      - name: Sign (ad-hoc) and package
+        run: |
+          OUT=build/TheDetector_artefacts/Release
+          codesign --force --deep -s - "$OUT/VST3/The Detector.vst3"
+          codesign --force --deep -s - "$OUT/AU/The Detector.component"
+          mkdir -p dist
+          cp -R "$OUT/VST3/The Detector.vst3" dist/
+          cp -R "$OUT/AU/The Detector.component" dist/
+          cd dist && ditto -c -k --sequesterRsrc . ../TheDetector-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheDetector-macOS
+          path: TheDetector-macOS.zip
